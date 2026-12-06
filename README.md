@@ -1,4 +1,4 @@
-Repository will be ignored until I will do it again.
+rice
 
 # ChxrCky
 ---
