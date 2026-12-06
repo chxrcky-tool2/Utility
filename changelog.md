@@ -1,7 +1,12 @@
 # Changelog
 All notable changes to the ChxrCky Macro Bot project will be documented in this file.
 
-## [1.0.6] (in progress)
+## [1.0.7]
+### Changed
+- **ImGui menu redesign:** the ImGui menu now uses a flat Mega Hack style layout. Accent coloured title bars with a centered title and a "-" button that folds the window, dark grey rows with no gaps, toggles with the accent coloured text and the vertical bar on the right when on, a small corner triangle on rows that have extra options, dark input fields with the label as placeholder, dark sliders showing "Name value" on one line, centered flat buttons and button pairs. The old sections inside the Bot, Global and Player windows are now foldable accent bars. Sub options open inline with a darker background. The Neon accent was adjusted to the new pink. Only the look changed, every option and window is the same as before. The Cocos panel is unchanged.
+- Targets Geode 6.1.0 and Geometry Dash 2.2091; CI builds against SDK `v6.1.0`.
+
+## [1.0.6]
 ### Changed
 - **Port to Geometry Dash 2.2091 / Geode 6.0.0-alpha.1 (developer alpha).** `mod.json` targets Geode 6.0.0-alpha.1 and GD 2.2091; paths coming from Geode (`getSaveDir`, `getConfigDir`, `getResourcesDir`, `dirs::getGameDir`) are converted from `asp::fs::Path` once in `src/compat_v6.hpp`; `gd::vector` in the trajectory collision hook is now `std::vector`; headers that Geode v6 no longer includes for us are included explicitly; CI builds against SDK `v6.0.0-alpha.1`. Not yet verified in-game.
 

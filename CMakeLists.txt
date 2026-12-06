@@ -4,7 +4,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(ChxrCkyBot VERSION 1.0.6)
+project(ChxrCkyBot VERSION 1.0.7)
 
 option(CKY_GDR   "Import .gdr replays (libGDR)"   ON)
 option(CKY_IMGUI "ImGui menu (gd-imgui-cocos)"    ON)
