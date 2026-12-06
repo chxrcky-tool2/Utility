@@ -1250,15 +1250,32 @@ namespace {
         return (static_cast<int>(std::lround(ang / 0.78539816f)) + 8) & 7;
     }
 
-    void mhWindow(char const* title, int slot, float width, ImVec2 disp, void (*body)()) {
+    float  g_winH[8] = {};
+    ImVec2 g_layout[8];
+    ImVec2 g_dragPos[8];
+    bool   g_moved[8] = {};
+    int    g_dragSlot = -1;
+    bool   g_dragActive = false;
+    ImVec2 g_dragOff, g_dragStart;
+
+    void computeLayout(ImVec2 disp, float width) {
         constexpr float kMargin = 10.f, kGap = 8.f;
+        float x = g_startX, y = kMargin;
+        for (int i = 0; i < 8; ++i) {
+            if (g_moved[i]) continue;
+            float h = g_winH[i] > 1.f ? g_winH[i] : 120.f;
+            if (y > kMargin && y + h > disp.y - kMargin) {
+                x += width + kGap;
+                y = kMargin;
+            }
+            g_layout[i] = ImVec2(std::min(x, std::max(0.f, disp.x - width - 4.f)), y);
+            y += h + kGap;
+        }
+    }
+
+    void mhWindow(char const* title, int slot, float width, ImVec2 disp, void (*body)()) {
         int s = slot & 7;
-        int perRow = std::max(1, static_cast<int>((disp.x - g_startX) / (width + kGap)));
-        int col = slot % perRow, row = slot / perRow;
-        ImGui::SetNextWindowPos(ImVec2(g_startX + static_cast<float>(col) * (width + kGap),
-                                       kMargin + static_cast<float>(row) * std::max(disp.y * 0.46f, 120.f)),
-                                ImGuiCond_FirstUseEver);
-        if (g_snapBack && g_homeOk[s]) ImGui::SetNextWindowPos(g_home[s], ImGuiCond_Always);
+        if (g_closing) g_dragSlot = -1;
         if (g_closing && g_homeOk[s]) {
             static float const DX[8] = { 1.f, 0.7071f, 0.f, -0.7071f, -1.f, -0.7071f, 0.f, 0.7071f };
             static float const DY[8] = { 0.f, 0.7071f, 1.f, 0.7071f, 0.f, -0.7071f, -1.f, -0.7071f };
@@ -1266,6 +1283,13 @@ namespace {
             float dist = std::max(disp.x, disp.y) * 1.6f * e * e;
             int d = scatterDir(g_home[s].x + width * 0.5f - disp.x * 0.5f, g_home[s].y + 90.f - disp.y * 0.5f, slot);
             ImGui::SetNextWindowPos(ImVec2(g_home[s].x + DX[d] * dist, g_home[s].y + DY[d] * dist), ImGuiCond_Always);
+        } else if (g_snapBack && g_homeOk[s]) {
+            ImGui::SetNextWindowPos(g_home[s], ImGuiCond_Always);
+            if (g_moved[s]) g_dragPos[s] = g_home[s];
+        } else if (!g_moved[s]) {
+            ImGui::SetNextWindowPos(g_layout[s], ImGuiCond_Always);
+        } else {
+            ImGui::SetNextWindowPos(g_dragPos[s], ImGuiCond_Always);
         }
 
         static float need[16] = {};
@@ -1273,8 +1297,9 @@ namespace {
         float maxH = std::max(120.f, disp.y * 0.88f);
         ImGui::SetNextWindowSize(ImVec2(width, (!folded[s] && need[slot & 15] > maxH) ? maxH : 0.f), ImGuiCond_Always);
 
-        bool visible = ImGui::Begin(title, nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
+        bool visible = ImGui::Begin(title, nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove);
         ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
+        g_winH[s] = ws.y;
         g_rectsBuild.push_back({ wp.x, wp.y, wp.x + ws.x, wp.y + ws.y });
         if (!g_closing) { g_home[s] = wp; g_homeOk[s] = true; }
 
@@ -1285,6 +1310,32 @@ namespace {
             drawDash(dl, wp.x + 9.f, wp.y + th * 0.5f, th * 0.5f, folded[s], U(1.f, 1.f, 1.f, 1.f));
             dl->PopClipRect();
             if (clickIn(wp, ImVec2(wp.x + th * 1.6f, wp.y + th))) folded[s] = !folded[s];
+
+            ImGuiIO& io = ImGui::GetIO();
+            bool mouseOk = io.MousePos.x > -10000.f && io.MousePos.y > -10000.f;
+            if (!g_closing && mouseOk && g_dragSlot == -1 && ImGui::IsMouseClicked(0) &&
+                io.MousePos.x >= wp.x && io.MousePos.x <= wp.x + ws.x && io.MousePos.y >= wp.y && io.MousePos.y <= wp.y + th &&
+                ImGui::IsWindowHovered()) {
+                g_dragSlot = s;
+                g_dragActive = false;
+                g_dragOff = ImVec2(io.MousePos.x - wp.x, io.MousePos.y - wp.y);
+                g_dragStart = io.MousePos;
+            }
+            if (g_dragSlot == s) {
+                if (!ImGui::IsMouseDown(0) || !mouseOk) {
+                    g_dragSlot = -1;
+                } else {
+                    float mx = io.MousePos.x - g_dragStart.x, my = io.MousePos.y - g_dragStart.y;
+                    if (!g_dragActive && mx * mx + my * my > 64.f) {
+                        g_dragActive = true;
+                        if (!g_moved[s]) { g_moved[s] = true; g_dragPos[s] = wp; }
+                    }
+                    if (g_dragActive) {
+                        g_dragPos[s] = ImVec2(std::clamp(io.MousePos.x - g_dragOff.x, 0.f, std::max(0.f, disp.x - ws.x)),
+                                              std::clamp(io.MousePos.y - g_dragOff.y, 0.f, std::max(0.f, disp.y - th)));
+                    }
+                }
+            }
         }
 
         if (visible && !folded[s]) {
@@ -1356,6 +1407,7 @@ namespace {
         float width = std::clamp(disp.x * 0.16f, 290.f, 380.f);
         width = std::min(width, std::max(200.f, disp.x - g_startX - 10.f));
 
+        computeLayout(disp, width);
         mhWindow("Bot",              0, width, disp, winBot);
         mhWindow("Global",           1, width, disp, winGlobal);
         mhWindow("Player",           2, width, disp, winPlayer);
