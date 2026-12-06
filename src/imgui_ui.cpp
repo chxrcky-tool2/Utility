@@ -18,6 +18,7 @@
 #include <Geode/utils/web.hpp>
 #include <algorithm>
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -40,6 +41,19 @@ namespace {
 
     constexpr float kUiScale = 1.4f;
 
+    constexpr float kRowV = 0.165f;
+    constexpr float kSubV = 0.13f;
+    constexpr float kFieldV = 0.102f;
+    constexpr float kBarV = 0.43f;
+    constexpr float kGapY = 3.f;
+
+    bool g_sub = false;
+
+    ImU32 gray(float v, float a = 1.f) { return U(v, v, v, a); }
+    ImVec4 mixv(ImVec4 a, ImVec4 b, float t) {
+        return ImVec4(lerpf(a.x, b.x, t), lerpf(a.y, b.y, t), lerpf(a.z, b.z, t), 1.f);
+    }
+
     void applyColors(int theme) {
         int t = std::clamp(theme, 0, cky::ThemeCount - 1);
         auto const& hi = cky::kThemeDefs[t].hi;
@@ -51,77 +65,111 @@ namespace {
         auto& st = ImGui::GetStyle();
         auto& c = st.Colors;
 
-        c[ImGuiCol_Text]             = ImVec4(0.92f, 0.92f, 0.94f, 1.f);
-        c[ImGuiCol_TextDisabled]     = ImVec4(0.52f, 0.52f, 0.57f, 1.f);
-        c[ImGuiCol_WindowBg]         = ImVec4(0.075f, 0.075f, 0.085f, 1.f);
-        c[ImGuiCol_ChildBg]          = ImVec4(0.055f, 0.055f, 0.065f, 1.f);
-        c[ImGuiCol_PopupBg]          = ImVec4(0.095f, 0.095f, 0.11f, 1.f);
-        c[ImGuiCol_Border]           = ImVec4(0.20f, 0.20f, 0.23f, 1.f);
+        c[ImGuiCol_Text]             = ImVec4(0.96f, 0.96f, 0.96f, 1.f);
+        c[ImGuiCol_TextDisabled]     = ImVec4(0.47f, 0.47f, 0.47f, 1.f);
+        c[ImGuiCol_WindowBg]         = ImVec4(kFieldV, kFieldV, kFieldV, 1.f);
+        c[ImGuiCol_ChildBg]          = ImVec4(kFieldV, kFieldV, kFieldV, 1.f);
+        c[ImGuiCol_PopupBg]          = ImVec4(0.13f, 0.13f, 0.13f, 1.f);
+        c[ImGuiCol_Border]           = ImVec4(0.06f, 0.06f, 0.06f, 1.f);
         c[ImGuiCol_BorderShadow]     = ImVec4(0.f, 0.f, 0.f, 0.f);
-        c[ImGuiCol_TitleBg]          = ImVec4(0.115f, 0.115f, 0.13f, 1.f);
-        c[ImGuiCol_TitleBgActive]    = ImVec4(0.14f, 0.14f, 0.16f, 1.f);
-        c[ImGuiCol_TitleBgCollapsed] = ImVec4(0.115f, 0.115f, 0.13f, 1.f);
-        c[ImGuiCol_MenuBarBg]        = ImVec4(0.115f, 0.115f, 0.13f, 1.f);
-        c[ImGuiCol_FrameBg]          = ImVec4(0.135f, 0.135f, 0.155f, 1.f);
-        c[ImGuiCol_FrameBgHovered]   = ImVec4(0.18f, 0.18f, 0.21f, 1.f);
-        c[ImGuiCol_FrameBgActive]    = ImVec4(0.22f, 0.22f, 0.26f, 1.f);
+        c[ImGuiCol_TitleBg]          = g_accent;
+        c[ImGuiCol_TitleBgActive]    = g_accent;
+        c[ImGuiCol_TitleBgCollapsed] = g_accent;
+        c[ImGuiCol_MenuBarBg]        = ImVec4(kRowV, kRowV, kRowV, 1.f);
+        c[ImGuiCol_FrameBg]          = ImVec4(kFieldV, kFieldV, kFieldV, 1.f);
+        c[ImGuiCol_FrameBgHovered]   = ImVec4(0.14f, 0.14f, 0.14f, 1.f);
+        c[ImGuiCol_FrameBgActive]    = ImVec4(0.17f, 0.17f, 0.17f, 1.f);
         c[ImGuiCol_CheckMark]        = g_accent;
         c[ImGuiCol_SliderGrab]       = g_accent;
         c[ImGuiCol_SliderGrabActive] = accHot;
-        c[ImGuiCol_Button]           = ImVec4(0.17f, 0.17f, 0.20f, 1.f);
-        c[ImGuiCol_ButtonHovered]    = g_accentLo;
-        c[ImGuiCol_ButtonActive]     = g_accent;
-        c[ImGuiCol_Header]           = g_accentLo;
-        c[ImGuiCol_HeaderHovered]    = ImVec4(lerpf(lo[0], hi[0], 0.4f), lerpf(lo[1], hi[1], 0.4f), lerpf(lo[2], hi[2], 0.4f), 1.f);
-        c[ImGuiCol_HeaderActive]     = g_accent;
-        c[ImGuiCol_Separator]        = ImVec4(0.22f, 0.22f, 0.26f, 1.f);
+        c[ImGuiCol_Button]           = ImVec4(kRowV, kRowV, kRowV, 1.f);
+        c[ImGuiCol_ButtonHovered]    = ImVec4(0.23f, 0.23f, 0.23f, 1.f);
+        c[ImGuiCol_ButtonActive]     = ImVec4(0.28f, 0.28f, 0.28f, 1.f);
+        c[ImGuiCol_Header]           = ImVec4(hi[0], hi[1], hi[2], 0.28f);
+        c[ImGuiCol_HeaderHovered]    = ImVec4(hi[0], hi[1], hi[2], 0.45f);
+        c[ImGuiCol_HeaderActive]     = ImVec4(hi[0], hi[1], hi[2], 0.65f);
+        c[ImGuiCol_Separator]        = ImVec4(0.06f, 0.06f, 0.06f, 1.f);
         c[ImGuiCol_SeparatorHovered] = g_accent;
         c[ImGuiCol_SeparatorActive]  = accHot;
-        c[ImGuiCol_ScrollbarBg]      = ImVec4(0.055f, 0.055f, 0.065f, 1.f);
-        c[ImGuiCol_ScrollbarGrab]    = ImVec4(0.26f, 0.26f, 0.30f, 1.f);
-        c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.34f, 0.34f, 0.39f, 1.f);
+        c[ImGuiCol_ScrollbarBg]      = ImVec4(kFieldV, kFieldV, kFieldV, 1.f);
+        c[ImGuiCol_ScrollbarGrab]    = ImVec4(0.30f, 0.30f, 0.30f, 1.f);
+        c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.38f, 0.38f, 0.38f, 1.f);
         c[ImGuiCol_ScrollbarGrabActive]  = g_accent;
         c[ImGuiCol_ResizeGrip]       = ImVec4(0.f, 0.f, 0.f, 0.f);
-        c[ImGuiCol_ResizeGripHovered]= g_accentLo;
-        c[ImGuiCol_ResizeGripActive] = g_accent;
+        c[ImGuiCol_ResizeGripHovered]= ImVec4(0.f, 0.f, 0.f, 0.f);
+        c[ImGuiCol_ResizeGripActive] = ImVec4(0.f, 0.f, 0.f, 0.f);
         c[ImGuiCol_ModalWindowDimBg] = ImVec4(0.f, 0.f, 0.f, 0.55f);
 
         st.Alpha = 1.f;
-        st.WindowPadding = ImVec2(8.f, 6.f);
-        st.FramePadding = ImVec2(8.f, 5.f);
-        st.ItemSpacing = ImVec2(8.f, 5.f);
-        st.ItemInnerSpacing = ImVec2(6.f, 4.f);
-        st.IndentSpacing = 12.f;
-        st.GrabMinSize = 16.f;
-        st.ScrollbarSize = 18.f;
-        st.WindowBorderSize = 1.f;
+        st.WindowPadding = ImVec2(0.f, 0.f);
+        st.FramePadding = ImVec2(6.f, 5.f);
+        st.ItemSpacing = ImVec2(0.f, 0.f);
+        st.ItemInnerSpacing = ImVec2(0.f, 0.f);
+        st.IndentSpacing = 8.f;
+        st.GrabMinSize = 10.f;
+        st.ScrollbarSize = 10.f;
+        st.WindowBorderSize = 0.f;
         st.FrameBorderSize = 0.f;
         st.PopupBorderSize = 1.f;
-        st.WindowRounding = 3.f;
-        st.FrameRounding = 2.f;
-        st.GrabRounding = 2.f;
-        st.ChildRounding = 2.f;
-        st.PopupRounding = 3.f;
-        st.ScrollbarRounding = 2.f;
+        st.ChildBorderSize = 0.f;
+        st.WindowRounding = 0.f;
+        st.FrameRounding = 0.f;
+        st.GrabRounding = 0.f;
+        st.ChildRounding = 0.f;
+        st.PopupRounding = 0.f;
+        st.ScrollbarRounding = 0.f;
         st.WindowTitleAlign = ImVec2(0.5f, 0.5f);
-        st.WindowMenuButtonPosition = ImGuiDir_Left;
+        st.WindowMenuButtonPosition = ImGuiDir_None;
+        st.SelectableTextAlign = ImVec2(0.f, 0.5f);
+    }
+
+    char const* labelEnd(char const* label) { return std::strstr(label, "##"); }
+
+    float rowWidth() { return std::max(ImGui::GetContentRegionAvail().x, 40.f); }
+
+    void rowBg(ImDrawList* dl, ImVec2 a, ImVec2 b, bool hov, bool act) {
+        dl->AddRectFilled(a, b, gray(g_sub ? kSubV : kRowV));
+        if (act)      dl->AddRectFilled(a, b, U(1.f, 1.f, 1.f, 0.08f));
+        else if (hov) dl->AddRectFilled(a, b, U(1.f, 1.f, 1.f, 0.04f));
+        if (g_sub) dl->AddRectFilled(a, ImVec2(a.x + 2.f, b.y), U(g_accent, 0.85f));
+    }
+
+    void drawLeft(ImDrawList* dl, ImVec2 a, ImVec2 b, char const* text, char const* end, ImU32 col, float rightPad = 4.f) {
+        ImVec2 ts = ImGui::CalcTextSize(text, end, true);
+        dl->PushClipRect(a, ImVec2(b.x - rightPad, b.y), true);
+        dl->AddText(ImVec2(a.x + 6.f, a.y + (b.y - a.y - ts.y) * 0.5f), col, text, end);
+        dl->PopClipRect();
+    }
+
+    void drawCenter(ImDrawList* dl, ImVec2 a, ImVec2 b, char const* text, char const* end, ImU32 col) {
+        ImVec2 ts = ImGui::CalcTextSize(text, end, true);
+        dl->PushClipRect(a, b, true);
+        dl->AddText(ImVec2(a.x + std::max(2.f, (b.x - a.x - ts.x) * 0.5f), a.y + (b.y - a.y - ts.y) * 0.5f), col, text, end);
+        dl->PopClipRect();
+    }
+
+    void drawDash(ImDrawList* dl, float x, float cy, float len, bool plus, ImU32 col) {
+        dl->AddRectFilled(ImVec2(x, cy - 1.5f), ImVec2(x + len, cy + 1.5f), col);
+        if (plus) dl->AddRectFilled(ImVec2(x + len * 0.5f - 1.5f, cy - len * 0.5f), ImVec2(x + len * 0.5f + 1.5f, cy + len * 0.5f), col);
     }
 
     bool mhToggle(char const* label, bool* v, bool* expand = nullptr) {
         ImGuiID id = ImGui::GetID(label);
         float h = ImGui::GetFrameHeight();
         float aw = expand ? h : 0.f;
-        float W = std::max(ImGui::GetContentRegionAvail().x, 40.f);
+        float W = rowWidth();
+        float cw = W - aw;
         ImVec2 p = ImGui::GetCursorScreenPos();
 
         ImGui::PushID(label);
-        bool pressed = ImGui::InvisibleButton("##t", ImVec2(W - aw, h));
+        bool pressed = ImGui::InvisibleButton("##t", ImVec2(cw, h));
         bool hov = ImGui::IsItemHovered(), act = ImGui::IsItemActive();
-        bool hovArrow = false;
+        bool hovArrow = false, actArrow = false;
         if (expand) {
             ImGui::SameLine(0.f, 0.f);
             if (ImGui::InvisibleButton("##x", ImVec2(aw, h))) *expand = !*expand;
             hovArrow = ImGui::IsItemHovered();
+            actArrow = ImGui::IsItemActive();
         }
         ImGui::PopID();
         if (pressed) *v = !*v;
@@ -133,112 +181,302 @@ namespace {
         S->SetFloat(id, a);
 
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        ImVec2 rmin = p, rmax(p.x + W, p.y + h);
-        if (act)      dl->AddRectFilled(rmin, rmax, U(1.f, 1.f, 1.f, 0.07f), 2.f);
-        else if (hov) dl->AddRectFilled(rmin, rmax, U(1.f, 1.f, 1.f, 0.04f), 2.f);
-
-        char const* end = std::strstr(label, "##");
-        ImVec2 ts = ImGui::CalcTextSize(label, end, true);
-        ImU32 tcol = U(lerpf(0.58f, 0.95f, a), lerpf(0.58f, 0.95f, a), lerpf(0.62f, 0.97f, a), 1.f);
-        dl->AddText(ImVec2(p.x + 4.f, p.y + (h - ts.y) * 0.5f), tcol, label, end);
-
-        float s = h * 0.58f;
-        float bx1 = p.x + W - aw - 5.f, bx0 = bx1 - s;
-        float by0 = p.y + (h - s) * 0.5f, by1 = by0 + s;
-        dl->AddRectFilled(ImVec2(bx0, by0), ImVec2(bx1, by1), U(0.045f, 0.045f, 0.055f, 1.f), 2.f);
+        ImVec2 rmin = p, rmax(p.x + cw, p.y + h);
+        rowBg(dl, rmin, rmax, hov, act);
         if (a > 0.01f) {
-            float m = 2.f;
-            dl->AddRectFilled(ImVec2(bx0 + m, by0 + m), ImVec2(bx1 - m, by1 - m), U(g_accent, a), 1.f);
+            dl->AddRectFilledMultiColor(rmin, rmax, U(g_accent, 0.f), U(g_accent, 0.24f * a), U(g_accent, 0.24f * a), U(g_accent, 0.f));
         }
-        dl->AddRect(ImVec2(bx0, by0), ImVec2(bx1, by1),
-                    U(lerpf(0.30f, g_accent.x, a), lerpf(0.30f, g_accent.y, a), lerpf(0.34f, g_accent.z, a), 1.f), 2.f, 0, hov ? 1.8f : 1.2f);
+
+        char const* end = labelEnd(label);
+        ImVec4 tc = mixv(ImVec4(0.96f, 0.96f, 0.96f, 1.f), g_accent, a);
+        drawLeft(dl, rmin, rmax, label, end, U(tc), 10.f);
+
+        float bx1 = rmax.x - 3.f, bx0 = bx1 - 3.f;
+        ImVec4 bc = mixv(ImVec4(kBarV, kBarV, kBarV, 1.f), g_accent, a);
+        dl->AddRectFilled(ImVec2(bx0, p.y + h * 0.18f), ImVec2(bx1, p.y + h * 0.82f), U(bc));
 
         if (expand) {
-            float cx = p.x + W - aw * 0.5f, cy = p.y + h * 0.5f, r = h * 0.17f;
-            ImU32 col = hovArrow ? U(1.f, 1.f, 1.f, 0.95f) : U(1.f, 1.f, 1.f, *expand ? 0.85f : 0.45f);
-            if (*expand)
-                dl->AddTriangleFilled(ImVec2(cx - r * 1.3f, cy - r * 0.7f), ImVec2(cx + r * 1.3f, cy - r * 0.7f), ImVec2(cx, cy + r * 0.9f), col);
-            else
-                dl->AddTriangleFilled(ImVec2(cx - r * 0.7f, cy - r * 1.3f), ImVec2(cx - r * 0.7f, cy + r * 1.3f), ImVec2(cx + r * 0.9f, cy), col);
+            ImVec2 amin(p.x + cw, p.y), amax(p.x + W, p.y + h);
+            rowBg(dl, amin, amax, hovArrow, actArrow);
+            float s = h * 0.5f;
+            float rx = amax.x - 6.f, by = amax.y - 5.f;
+            ImVec4 ac = *expand ? g_accent : ImVec4(kBarV, kBarV, kBarV, 1.f);
+            if (hovArrow && !*expand) ac = ImVec4(0.6f, 0.6f, 0.6f, 1.f);
+            dl->AddTriangleFilled(ImVec2(rx, by - s), ImVec2(rx, by), ImVec2(rx - s, by), U(ac));
         }
         return pressed;
     }
 
-    float g_subY = 0.f;
-    void subBegin() {
-        g_subY = ImGui::GetCursorScreenPos().y;
-        ImGui::Indent(12.f);
-    }
-    void subEnd() {
-        ImGui::Unindent(12.f);
-        ImVec2 q = ImGui::GetCursorScreenPos();
-        float x = q.x + 5.f;
-        ImGui::GetWindowDrawList()->AddLine(ImVec2(x, g_subY), ImVec2(x, q.y - ImGui::GetStyle().ItemSpacing.y),
-                                            U(g_accent, 0.55f), 1.5f);
+    void subBegin() { g_sub = true; }
+    void subEnd() { g_sub = false; }
+
+    void mhGap() { ImGui::Dummy(ImVec2(0.f, kGapY)); }
+
+    bool mhHeader(char const* text) {
+        float h = ImGui::GetFrameHeight();
+        if (ImGui::GetCursorPosY() > h + 0.5f) mhGap();
+        ImGuiID id = ImGui::GetID(text);
+        ImGuiStorage* S = ImGui::GetStateStorage();
+        bool open = S->GetInt(id, 1) != 0;
+        float W = rowWidth();
+        ImVec2 p = ImGui::GetCursorScreenPos();
+        ImGui::PushID(text);
+        bool pressed = ImGui::InvisibleButton("##h", ImVec2(W, h));
+        bool hov = ImGui::IsItemHovered();
+        ImGui::PopID();
+        if (pressed) {
+            open = !open;
+            S->SetInt(id, open ? 1 : 0);
+        }
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        ImVec2 rmax(p.x + W, p.y + h);
+        dl->AddRectFilled(p, rmax, U(mixv(g_accent, ImVec4(1.f, 1.f, 1.f, 1.f), hov ? 0.08f : 0.f)));
+        drawDash(dl, p.x + 9.f, p.y + h * 0.5f, h * 0.5f, !open, U(1.f, 1.f, 1.f, 1.f));
+        ImVec2 ts = ImGui::CalcTextSize(text);
+        dl->AddText(ImVec2(p.x + (W - ts.x) * 0.5f, p.y + (h - ts.y) * 0.5f), U(1.f, 1.f, 1.f, 1.f), text);
+        return open;
     }
 
-    void mhHeader(char const* text) {
-        ImGui::Dummy(ImVec2(0.f, 2.f));
-        ImGui::PushStyleColor(ImGuiCol_Text, g_accent);
-        ImGui::TextUnformatted(text);
-        ImGui::PopStyleColor();
-        ImGui::Separator();
+    void textRow(char const* text, bool dim, bool wrap) {
+        float h = ImGui::GetFrameHeight();
+        float W = rowWidth();
+        ImVec2 p = ImGui::GetCursorScreenPos();
+        float wrapW = wrap ? std::max(20.f, W - 14.f) : 0.f;
+        ImVec2 ts = ImGui::CalcTextSize(text, nullptr, false, wrapW);
+        float rh = wrap ? std::max(h, ts.y + 10.f) : h;
+        ImGui::Dummy(ImVec2(W, rh));
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        ImVec2 rmax(p.x + W, p.y + rh);
+        rowBg(dl, p, rmax, false, false);
+        dl->PushClipRect(p, rmax, true);
+        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(p.x + 6.f, p.y + (rh - ts.y) * 0.5f),
+                    dim ? gray(0.5f) : gray(0.96f), text, nullptr, wrapW);
+        dl->PopClipRect();
     }
 
-    void mhHint(char const* text) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
-        ImGui::TextWrapped("%s", text);
-        ImGui::PopStyleColor();
+    void mhInfo(char const* fmt, ...) {
+        char buf[256];
+        va_list ap;
+        va_start(ap, fmt);
+        std::vsnprintf(buf, sizeof buf, fmt, ap);
+        va_end(ap);
+        textRow(buf, true, true);
     }
 
-    bool mhButton(char const* label) { return ImGui::Button(label, ImVec2(ImGui::GetContentRegionAvail().x, 0.f)); }
+    void mhLine(char const* fmt, ...) {
+        char buf[256];
+        va_list ap;
+        va_start(ap, fmt);
+        std::vsnprintf(buf, sizeof buf, fmt, ap);
+        va_end(ap);
+        textRow(buf, false, true);
+    }
+
+    void mhHint(char const* text) { textRow(text, true, true); }
+
+    bool mhCell(char const* id, char const* text, float w) {
+        float h = ImGui::GetFrameHeight();
+        ImVec2 p = ImGui::GetCursorScreenPos();
+        bool pressed = ImGui::InvisibleButton(id, ImVec2(w, h));
+        bool hov = ImGui::IsItemHovered(), act = ImGui::IsItemActive();
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        ImVec2 rmax(p.x + w, p.y + h);
+        rowBg(dl, p, rmax, hov, act);
+        drawCenter(dl, p, rmax, text, labelEnd(text), gray(0.96f));
+        return pressed;
+    }
+
+    bool mhButton(char const* label) {
+        ImGui::PushID(label);
+        bool r = mhCell("##b", label, rowWidth());
+        ImGui::PopID();
+        return r;
+    }
 
     int mhButtonPair(char const* a, char const* b) {
-        float w = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+        float w = std::floor(rowWidth() * 0.5f);
+        float w2 = rowWidth() - w;
         int r = 0;
-        if (ImGui::Button(a, ImVec2(w, 0.f))) r = 1;
-        ImGui::SameLine();
-        if (ImGui::Button(b, ImVec2(w, 0.f))) r = 2;
+        ImGui::PushID(0);
+        if (mhCell("##a", a, w)) r = 1;
+        ImGui::PopID();
+        ImGui::SameLine(0.f, 0.f);
+        ImGui::PushID(1);
+        if (mhCell("##b", b, w2)) r = 2;
+        ImGui::PopID();
         return r;
+    }
+
+    int mhArrowRow(char const* mid) {
+        float h = ImGui::GetFrameHeight();
+        float W = rowWidth();
+        int r = 0;
+        ImGui::PushID("##arrows");
+        if (mhCell("##l", "<", h)) r = -1;
+        ImGui::SameLine(0.f, 0.f);
+        float mw = std::max(20.f, W - h * 2.f);
+        ImVec2 p = ImGui::GetCursorScreenPos();
+        ImGui::Dummy(ImVec2(mw, h));
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        rowBg(dl, p, ImVec2(p.x + mw, p.y + h), false, false);
+        drawCenter(dl, p, ImVec2(p.x + mw, p.y + h), mid, nullptr, gray(0.96f));
+        ImGui::SameLine(0.f, 0.f);
+        if (mhCell("##r", ">", h)) r = 1;
+        ImGui::PopID();
+        return r;
+    }
+
+    bool mhSliderField(char const* label, char const* valText, float frac, float w, float* outFrac) {
+        float h = ImGui::GetFrameHeight();
+        ImVec2 p = ImGui::GetCursorScreenPos();
+        ImGuiIO& io = ImGui::GetIO();
+        ImGuiStorage* S = ImGui::GetStateStorage();
+        ImGui::PushID(label);
+        ImGuiID kStart = ImGui::GetID("##a"), kLatch = ImGui::GetID("##b");
+        ImGui::InvisibleButton("##s", ImVec2(w, h));
+        ImGui::PopID();
+        bool hov = ImGui::IsItemHovered(), act = ImGui::IsItemActive();
+        float fw = std::max(1.f, w - 4.f);
+        bool changed = false;
+        float nf = frac;
+
+        if (ImGui::IsItemActivated()) {
+            S->SetFloat(kStart, frac);
+            S->SetInt(kLatch, 0);
+        }
+        float dx = io.MousePos.x - io.MouseClickedPos[0].x, dy = io.MousePos.y - io.MouseClickedPos[0].y;
+        if (act) {
+            if (!S->GetInt(kLatch, 0) && std::fabs(dx) >= 8.f && std::fabs(dx) >= std::fabs(dy)) S->SetInt(kLatch, 1);
+            if (S->GetInt(kLatch, 0)) {
+                nf = std::clamp(S->GetFloat(kStart, frac) + dx / fw, 0.f, 1.f);
+                changed = true;
+            }
+        }
+        if (ImGui::IsItemDeactivated()) {
+            if (!S->GetInt(kLatch, 0) && hov && dx * dx + dy * dy < 36.f) {
+                nf = std::clamp((io.MousePos.x - p.x - 2.f) / fw, 0.f, 1.f);
+                changed = true;
+            }
+            S->SetInt(kLatch, 0);
+        }
+
+        float shown = changed ? nf : frac;
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        ImVec2 fa(p.x + 2.f, p.y + 2.f), fb(p.x + w - 2.f, p.y + h - 2.f);
+        dl->AddRectFilled(fa, fb, gray(hov || act ? 0.125f : kFieldV));
+        float fx = fa.x + (fb.x - fa.x) * std::clamp(shown, 0.f, 1.f);
+        if (fx > fa.x) dl->AddRectFilled(fa, ImVec2(fx, fb.y), gray(0.2f));
+
+        char const* end = labelEnd(label);
+        ImVec2 tl = ImGui::CalcTextSize(label, end, true);
+        ImVec2 tv = ImGui::CalcTextSize(valText);
+        float sp = ImGui::CalcTextSize(" ").x;
+        dl->PushClipRect(fa, fb, true);
+        float ty = p.y + (h - tl.y) * 0.5f;
+        if (tl.x + sp + tv.x <= fb.x - fa.x - 10.f) {
+            char buf[160];
+            std::snprintf(buf, sizeof buf, "%.*s %s", static_cast<int>(end ? end - label : std::strlen(label)), label, valText);
+            dl->AddText(ImVec2(fa.x + 4.f, ty), gray(0.96f), buf);
+        } else {
+            dl->AddText(ImVec2(fa.x + 4.f, ty), gray(0.96f), label, end);
+            dl->AddText(ImVec2(fb.x - 4.f - tv.x, ty), gray(0.96f), valText);
+        }
+        dl->PopClipRect();
+
+        *outFrac = nf;
+        return changed;
     }
 
     bool mhSliderF(char const* label, float* v, float lo, float hi, char const* fmt = "%.2f") {
-        ImGui::PushID(label);
-        ImGui::TextUnformatted(label);
-        ImGui::SetNextItemWidth(-FLT_MIN);
-        bool r = ImGui::SliderFloat("##s", v, lo, hi, fmt);
-        ImGui::PopID();
-        return r;
+        char vt[64];
+        std::snprintf(vt, sizeof vt, fmt, static_cast<double>(*v));
+        float f = hi > lo ? std::clamp((*v - lo) / (hi - lo), 0.f, 1.f) : 0.f, nf = f;
+        if (mhSliderField(label, vt, f, rowWidth(), &nf)) {
+            float nv = lo + nf * (hi - lo);
+            if (nv != *v) { *v = nv; return true; }
+        }
+        return false;
     }
+
     bool mhSliderI(char const* label, int* v, int lo, int hi, char const* fmt = "%d") {
-        ImGui::PushID(label);
-        ImGui::TextUnformatted(label);
-        ImGui::SetNextItemWidth(-FLT_MIN);
-        bool r = ImGui::SliderInt("##s", v, lo, hi, fmt);
-        ImGui::PopID();
-        return r;
+        char vt[64];
+        std::snprintf(vt, sizeof vt, fmt, *v);
+        float f = hi > lo ? std::clamp(static_cast<float>(*v - lo) / static_cast<float>(hi - lo), 0.f, 1.f) : 0.f, nf = f;
+        if (mhSliderField(label, vt, f, rowWidth(), &nf)) {
+            int nv = lo + static_cast<int>(std::lround(nf * static_cast<float>(hi - lo)));
+            if (nv != *v) { *v = nv; return true; }
+        }
+        return false;
     }
 
     bool mhSliderStep(char const* label, float* v, float lo, float hi, char const* fmt, float delta, bool& nudged) {
-        float h = ImGui::GetFrameHeight(), sp = ImGui::GetStyle().ItemSpacing.x;
+        float h = ImGui::GetFrameHeight();
         nudged = false;
         bool changed = false;
+        char vt[64];
+        std::snprintf(vt, sizeof vt, fmt, static_cast<double>(*v));
+        float f = hi > lo ? std::clamp((*v - lo) / (hi - lo), 0.f, 1.f) : 0.f, nf = f;
+        if (mhSliderField(label, vt, f, std::max(40.f, rowWidth() - h * 2.f), &nf)) {
+            float nv = lo + nf * (hi - lo);
+            if (nv != *v) { *v = nv; changed = true; }
+        }
         ImGui::PushID(label);
-        ImGui::TextUnformatted(label);
-        ImGui::SetNextItemWidth(std::max(40.f, ImGui::GetContentRegionAvail().x - (h + sp) * 2.f));
-        if (ImGui::SliderFloat("##s", v, lo, hi, fmt)) changed = true;
-        ImGui::SameLine();
-        if (ImGui::Button("-", ImVec2(h, h))) { *v = std::clamp(*v - delta, lo, hi); changed = nudged = true; }
-        ImGui::SameLine();
-        if (ImGui::Button("+", ImVec2(h, h))) { *v = std::clamp(*v + delta, lo, hi); changed = nudged = true; }
+        ImGui::SameLine(0.f, 0.f);
+        if (mhCell("##m", "-", h)) { *v = std::clamp(*v - delta, lo, hi); changed = nudged = true; }
+        ImGui::SameLine(0.f, 0.f);
+        if (mhCell("##p", "+", h)) { *v = std::clamp(*v + delta, lo, hi); changed = nudged = true; }
         ImGui::PopID();
         return changed;
     }
 
-#ifdef CKY_HAS_IMGUI_INTERNAL
-    int    g_dragMode = 0;
+    bool mhInput(char const* hint, char* buf, size_t size, ImGuiInputTextFlags flags = 0, ImGuiInputTextCallback cb = nullptr) {
+        ImGui::PushID(hint);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        bool r = ImGui::InputTextWithHint("##i", hint, buf, size, flags, cb);
+        ImGui::PopID();
+        return r;
+    }
+
+    bool mhColor(char const* label, float* col) {
+        float h = ImGui::GetFrameHeight();
+        float W = rowWidth();
+        ImVec2 p = ImGui::GetCursorScreenPos();
+        bool changed = false;
+        ImGui::PushID(label);
+        bool pressed = ImGui::InvisibleButton("##c", ImVec2(W, h));
+        bool hov = ImGui::IsItemHovered(), act = ImGui::IsItemActive();
+        if (pressed) ImGui::OpenPopup("##pick");
+        ImGui::SetNextWindowPos(ImVec2(p.x, p.y + h), ImGuiCond_Appearing);
+        if (ImGui::BeginPopup("##pick")) {
+            ImGui::SetNextItemWidth(240.f);
+            changed = ImGui::ColorPicker4("##pk", col, ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_NoSidePreview);
+            ImGui::EndPopup();
+        }
+        ImGui::PopID();
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        ImVec2 rmax(p.x + W, p.y + h);
+        rowBg(dl, p, rmax, hov, act);
+        drawLeft(dl, p, rmax, label, labelEnd(label), gray(0.96f), h + 8.f);
+        float s = h * 0.56f;
+        ImVec2 sa(rmax.x - 8.f - s, p.y + (h - s) * 0.5f), sb(rmax.x - 8.f, sa.y + s);
+        dl->AddRectFilled(sa, sb, gray(0.06f));
+        dl->AddRectFilled(ImVec2(sa.x + 1.f, sa.y + 1.f), ImVec2(sb.x - 1.f, sb.y - 1.f), U(col[0], col[1], col[2], 1.f));
+        return changed;
+    }
+
+    bool clickIn(ImVec2 a, ImVec2 b) {
+        ImGuiIO& io = ImGui::GetIO();
+        if (!ImGui::IsMouseReleased(0)) return false;
+        auto in = [&](ImVec2 q) { return q.x >= a.x && q.x <= b.x && q.y >= a.y && q.y <= b.y; };
+        ImVec2 c = io.MouseClickedPos[0];
+        float dx = io.MousePos.x - c.x, dy = io.MousePos.y - c.y;
+        return in(c) && in(io.MousePos) && dx * dx + dy * dy < 64.f && ImGui::IsWindowHovered();
+    }
+
+    int g_dragMode = 0;
     ImGuiID g_dragOwner = 0;
 
+#ifdef CKY_HAS_IMGUI_INTERNAL
     void dragScrollFrame() {
         if (ImGui::IsMouseClicked(0) || !ImGui::IsMouseDown(0)) { g_dragMode = 0; g_dragOwner = 0; }
     }
@@ -422,6 +660,7 @@ namespace {
 
     void winBot() {
         static bool exStep = false, exFix = false;
+        static std::vector<cky::MacroEntry> s_picks;
 
         bool rec = cky::recording;
         if (mhToggle("Record", &rec)) {
@@ -455,46 +694,46 @@ namespace {
             }
         }
 
-        mhHeader("Stepping and fixes");
-        bool fz = cky::frozen;
-        if (mhToggle("Frame stepper", &fz, &exStep)) {
-            cky::frozen = fz;
-            cky::pending = 0;
-            ckyApplyAudio();
-        }
-        if (exStep) {
-            subBegin();
-            int si = cky::sfInterval;
-            if (mhSliderI("Snapshot interval (steps)", &si, 1, 960)) cky::sfInterval = std::clamp(si, 1, 960);
-            int sd = cky::sfDepth;
-            if (mhSliderI("Snapshot depth (steps)", &sd, 30, 960)) cky::sfDepth = std::clamp(sd, 30, 960);
-            subEnd();
-        }
-
-        bool ff = cky::frameFixes;
-        if (mhToggle("Frame fixes", &ff, &exFix)) {
-            if (cky::recording) ckyNotify("Stop recording first", false);
-            else cky::frameFixes = ff;
-        }
-        if (exFix) {
-            subBegin();
-            int fi = cky::fixInterval;
-            if (mhSliderI("Fix interval (steps)", &fi, 1, 240)) {
-                if (cky::recording) ckyNotify("Stop recording first", false);
-                else cky::fixInterval = std::clamp(fi, 1, 240);
+        if (mhHeader("Stepping and fixes")) {
+            bool fz = cky::frozen;
+            if (mhToggle("Frame stepper", &fz, &exStep)) {
+                cky::frozen = fz;
+                cky::pending = 0;
+                ckyApplyAudio();
             }
-            mhToggle("Fix velocity", &cky::fixVelocity);
-            subEnd();
+            if (exStep) {
+                subBegin();
+                int si = cky::sfInterval;
+                if (mhSliderI("Snapshot interval (steps)", &si, 1, 960)) cky::sfInterval = std::clamp(si, 1, 960);
+                int sd = cky::sfDepth;
+                if (mhSliderI("Snapshot depth (steps)", &sd, 30, 960)) cky::sfDepth = std::clamp(sd, 30, 960);
+                subEnd();
+            }
+
+            bool ff = cky::frameFixes;
+            if (mhToggle("Frame fixes", &ff, &exFix)) {
+                if (cky::recording) ckyNotify("Stop recording first", false);
+                else cky::frameFixes = ff;
+            }
+            if (exFix) {
+                subBegin();
+                int fi = cky::fixInterval;
+                if (mhSliderI("Fix interval (steps)", &fi, 1, 240)) {
+                    if (cky::recording) ckyNotify("Stop recording first", false);
+                    else cky::fixInterval = std::clamp(fi, 1, 240);
+                }
+                mhToggle("Fix velocity", &cky::fixVelocity);
+                subEnd();
+            }
+
+            bool pf = cky::practiceFixes;
+            if (mhToggle("Practice fixes", &pf)) {
+                if (cky::recording) ckyNotify("Stop recording first", false);
+                else cky::practiceFixes = pf;
+            }
         }
 
-        bool pf = cky::practiceFixes;
-        if (mhToggle("Practice fixes", &pf)) {
-            if (cky::recording) ckyNotify("Stop recording first", false);
-            else cky::practiceFixes = pf;
-        }
-
-        mhHeader("Macro");
-        {
+        if (mhHeader("Macro")) {
             static char macroBuf[cky::MACRO_NAME_MAX + 1] = {};
             static std::string lastSeen;
             if (lastSeen != cky::macroName) {
@@ -504,41 +743,59 @@ namespace {
             auto filter = [](ImGuiInputTextCallbackData* d) -> int {
                 return (d->EventChar < 128 && cky::macroCharOk(static_cast<char>(d->EventChar))) ? 0 : 1;
             };
-            ImGui::TextUnformatted("Macro name");
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            if (ImGui::InputText("##macroName", macroBuf, sizeof macroBuf, ImGuiInputTextFlags_CallbackCharFilter, filter)) {
+            if (mhInput("Macro name", macroBuf, sizeof macroBuf, ImGuiInputTextFlags_CallbackCharFilter, filter)) {
                 cky::setMacroName(macroBuf);
                 lastSeen = cky::macroName;
             }
+
+            int pr = mhButtonPair("Save", "Load");
+            if (pr == 1) {
+                if (!cky::macroNameOk()) {
+                    ckyNotify("Type a macro name first", false);
+                } else {
+                    bool ok = cky::save();
+                    ckyNotify(ok ? fmt::format("Saved {}", cky::macroFileName()).c_str() : "Save failed", ok);
+                }
+            } else if (pr == 2) {
+                s_picks = cky::listMacros();
+                ImGui::OpenPopup("Load macro##pick");
+            }
+
+            int cr = mhButtonPair("Clear", "Import GDR");
+            if (cr == 1) {
+                cky::clearMacro();
+                ckyNotify("Macro buffer cleared");
+            } else if (cr == 2) {
+                ckyImportGdr();
+            }
+
+            mhSliderI("Input offset", &cky::frameOffset, -10, 10);
+
+            mhInfo("Inputs: %llu   Macro TPS: %d", static_cast<unsigned long long>(cky::macro.size()),
+                   static_cast<int>(cky::macroTps));
+            if (cky::macroNameOk()) {
+                mhInfo("%s: %s", cky::macroFileName().c_str(), cky::slotExists() ? "saved" : "empty");
+            } else {
+                mhInfo("Type a macro name to save or load");
+            }
         }
 
-        static std::vector<cky::MacroEntry> s_picks;
-        int pr = mhButtonPair("Save", "Load");
-        if (pr == 1) {
-            if (!cky::macroNameOk()) {
-                ckyNotify("Type a macro name first", false);
-            } else {
-                bool ok = cky::save();
-                ckyNotify(ok ? fmt::format("Saved {}", cky::macroFileName()).c_str() : "Save failed", ok);
-            }
-        } else if (pr == 2) {
-            s_picks = cky::listMacros();
-            ImGui::OpenPopup("Load macro##pick");
-        }
         {
             ImVec2 mid(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f);
             ImGui::SetNextWindowPos(mid, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-            if (ImGui::BeginPopupModal("Load macro##pick", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-                ImGui::TextUnformatted("Tap a saved macro to load it");
-                if (ImGui::BeginChild("##pickList", ImVec2(300.f, 220.f), true)) {
-                    if (s_picks.empty()) ImGui::TextDisabled("No saved macros yet");
+            if (ImGui::BeginPopupModal("Load macro##pick", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse)) {
+                mhInfo("Tap a saved macro to load it");
+                if (ImGui::BeginChild("##pickList", ImVec2(300.f, 220.f), false)) {
+                    if (s_picks.empty()) mhInfo("No saved macros yet");
                     for (size_t i = 0; i < s_picks.size(); ++i) {
                         ImGui::PushID(static_cast<int>(i));
-                        if (ImGui::Selectable(s_picks[i].display.c_str(), false, 0, ImVec2(0.f, 26.f))) {
+                        ImGui::Indent(6.f);
+                        if (ImGui::Selectable(s_picks[i].display.c_str(), false, 0, ImVec2(0.f, ImGui::GetFrameHeight()))) {
                             bool ok = cky::loadMacroEntry(s_picks[i]);
                             ckyNotify(ok ? fmt::format("Loaded {}", s_picks[i].display).c_str() : "Load failed", ok);
                             ImGui::CloseCurrentPopup();
                         }
+                        ImGui::Unindent(6.f);
                         ImGui::PopID();
                     }
                     dragScroll();
@@ -548,97 +805,80 @@ namespace {
                 ImGui::EndPopup();
             }
         }
-
-        int cr = mhButtonPair("Clear", "Import GDR");
-        if (cr == 1) {
-            cky::clearMacro();
-            ckyNotify("Macro buffer cleared");
-        } else if (cr == 2) {
-            ckyImportGdr();
-        }
-
-        mhSliderI("Input offset", &cky::frameOffset, -10, 10);
-
-        ImGui::Separator();
-        ImGui::TextDisabled("Inputs: %llu   Macro TPS: %d", static_cast<unsigned long long>(cky::macro.size()),
-                            static_cast<int>(cky::macroTps));
-        if (cky::macroNameOk()) {
-            ImGui::TextDisabled("%s: %s", cky::macroFileName().c_str(), cky::slotExists() ? "saved" : "empty");
-        } else {
-            ImGui::TextDisabled("Type a macro name to save or load");
-        }
     }
 
     void winGlobal() {
-        mhHeader("TPS");
-        bool tpsOn = cky::tpsOn;
-        if (mhToggle("TPS bypass", &tpsOn)) {
-            if (cky::recording) ckyNotify("Stop recording first", false);
-            else { cky::tpsOn = tpsOn; cky::resetMeasure(); }
-        }
-
-        {
-            float t = cky::tps;
-            bool nudged = false;
-            if (mhSliderStep("TPS", &t, cky::TPS_MIN, cky::TPS_MAX, "%.0f", cky::tpsStep, nudged)) {
+        if (mhHeader("TPS")) {
+            bool tpsOn = cky::tpsOn;
+            if (mhToggle("TPS bypass", &tpsOn)) {
                 if (cky::recording) ckyNotify("Stop recording first", false);
-                else { cky::tps = nudged ? t : std::round(t); cky::tpsOn = true; cky::resetMeasure(); }
+                else { cky::tpsOn = tpsOn; cky::resetMeasure(); }
+            }
+
+            {
+                float t = cky::tps;
+                bool nudged = false;
+                if (mhSliderStep("TPS", &t, cky::TPS_MIN, cky::TPS_MAX, "%.0f", cky::tpsStep, nudged)) {
+                    if (cky::recording) ckyNotify("Stop recording first", false);
+                    else { cky::tps = nudged ? t : std::round(t); cky::tpsOn = true; cky::resetMeasure(); }
+                }
+            }
+
+            int sr = mhButtonPair(fmt::format("Step: {}", static_cast<int>(cky::tpsStep)).c_str(),
+                                  (cky::tpsOn && cky::tps >= 480.f)
+                                      ? fmt::format("High: {}", static_cast<int>(cky::tps)).c_str()
+                                      : "High: OFF");
+            if (sr == 1) {
+                float n = cky::nextVal(cky::tpsStepList, cky::tpsStep, 1);
+                if (n == cky::tpsStep) n = cky::tpsStepList.front();
+                cky::tpsStep = n;
+            } else if (sr == 2) {
+                if (cky::recording) ckyNotify("Stop recording first", false);
+                else {
+                    cky::tps = cky::nextHighTps(cky::tpsOn ? cky::tps : 240.f);
+                    cky::tpsOn = true;
+                    cky::resetMeasure();
+                }
+            }
+
+            mhToggle("Delta lock (>240 TPS)", &cky::deltaLock);
+            if (cky::deltaLock) {
+                subBegin();
+                mhSliderF("Delta lock TPS", &cky::deltaLockTps, 20.f, 120.f, "%.0f TPS");
+                subEnd();
+            }
+            if (cky::actualTps > 0.f) {
+                mhInfo("Real TPS: %d / %d", static_cast<int>(cky::actualTps + 0.5f), static_cast<int>(cky::effTps()));
             }
         }
 
-        int sr = mhButtonPair(fmt::format("Step: {}", static_cast<int>(cky::tpsStep)).c_str(),
-                              (cky::tpsOn && cky::tps >= 480.f)
-                                  ? fmt::format("High: {}", static_cast<int>(cky::tps)).c_str()
-                                  : "High: OFF");
-        if (sr == 1) {
-            float n = cky::nextVal(cky::tpsStepList, cky::tpsStep, 1);
-            if (n == cky::tpsStep) n = cky::tpsStepList.front();
-            cky::tpsStep = n;
-        } else if (sr == 2) {
-            if (cky::recording) ckyNotify("Stop recording first", false);
-            else {
-                cky::tps = cky::nextHighTps(cky::tpsOn ? cky::tps : 240.f);
-                cky::tpsOn = true;
-                cky::resetMeasure();
+        if (mhHeader("Speedhack")) {
+            bool spOn = cky::speedOn;
+            if (mhToggle("Speedhack", &spOn)) {
+                cky::speedOn = spOn;
+                ckyApplyAudio();
             }
-        }
-
-        mhToggle("Delta lock (>240 TPS)", &cky::deltaLock);
-        if (cky::deltaLock) {
-            subBegin();
-            mhSliderF("Delta lock TPS", &cky::deltaLockTps, 20.f, 120.f, "%.0f TPS");
-            subEnd();
-        }
-        if (cky::actualTps > 0.f) {
-            ImGui::TextDisabled("Real TPS: %d / %d", static_cast<int>(cky::actualTps + 0.5f), static_cast<int>(cky::effTps()));
-        }
-
-        mhHeader("Speedhack");
-        bool spOn = cky::speedOn;
-        if (mhToggle("Speedhack", &spOn)) {
-            cky::speedOn = spOn;
-            ckyApplyAudio();
-        }
-        {
-            float sp = cky::speed;
-            bool nudged = false;
-            if (mhSliderStep("Speed", &sp, 0.01f, 4.f, "%.2fx", 0.01f, nudged)) {
-                cky::speed = std::clamp(std::round(sp * 100.f) / 100.f, 0.01f, 4.f);
+            {
+                float sp = cky::speed;
+                bool nudged = false;
+                if (mhSliderStep("Speed", &sp, 0.01f, 4.f, "%.2fx", 0.01f, nudged)) {
+                    cky::speed = std::clamp(std::round(sp * 100.f) / 100.f, 0.01f, 4.f);
+                    cky::speedOn = true;
+                    ckyApplyAudio();
+                }
+            }
+            int pr = mhButtonPair("Slower", "Faster");
+            if (pr) {
+                cky::speed = cky::nextVal(cky::speedList, cky::speed, pr == 1 ? -1 : 1);
                 cky::speedOn = true;
                 ckyApplyAudio();
             }
-        }
-        int pr = mhButtonPair("Slower", "Faster");
-        if (pr) {
-            cky::speed = cky::nextVal(cky::speedList, cky::speed, pr == 1 ? -1 : 1);
-            cky::speedOn = true;
-            ckyApplyAudio();
-        }
 
-        bool au = cky::audioSpeed;
-        if (mhToggle("Audio follows speed", &au)) {
-            cky::audioSpeed = au;
-            ckyApplyAudio();
+            bool au = cky::audioSpeed;
+            if (mhToggle("Audio follows speed", &au)) {
+                cky::audioSpeed = au;
+                ckyApplyAudio();
+            }
         }
     }
 
@@ -652,36 +892,37 @@ namespace {
         }
         mhToggle("Safe mode", &cky::safeMode);
 
-        mhHeader("Frame window");
-        bool fw = cky::fwOn;
-        if (mhToggle("Frame window calculator", &fw, &exFw)) {
-            cky::fwOn = fw;
-            ckyFwSave();
-        }
-        if (cky::fwOn && cky::hudOn) {
-            ImGui::TextDisabled("Turn HUD off (Display) to see the label.");
-            if (mhButton("Turn HUD off")) {
-                cky::hudOn = false;
-                if (auto h = ckyHudNode()) h->setVisible(false);
+        if (mhHeader("Frame window")) {
+            bool fw = cky::fwOn;
+            if (mhToggle("Frame window calculator", &fw, &exFw)) {
+                cky::fwOn = fw;
+                ckyFwSave();
             }
-        }
-        if (exFw) {
-            subBegin();
-            bool ch = false;
-            ch |= mhToggle("Show label", &cky::fwShow);
-            ch |= mhToggle("Jingle Bells on perfect", &cky::fwJingle);
-            ch |= mhSliderF("Count speed", &cky::fwSpeed, 0.25f, 2.f, "%.2fx");
-            ch |= mhSliderI("Frames ahead", &cky::fwAhead, 1, 10);
-            ch |= mhSliderI("Frames behind", &cky::fwBack, 0, 10);
-            ch |= mhSliderI("Check steps", &cky::fwLook, 20, 240);
-            ch |= mhSliderI("Perfect (steps)", &cky::fwPerfect, 1, 6);
-            ch |= mhSliderI("Jingle volume", &cky::fwVol, 0, 200, "%d%%");
-            ch |= mhSliderF("Label size", &cky::fwScale, 0.5f, 2.5f, "%.1fx");
-            if (ch) ckyFwSave();
-            if (mhButton("Test jingle")) ckyFwTestSound();
-            auto const& fr = ckyFwResult();
-            if (fr.valid) ImGui::TextDisabled("Last click: %.2f ms, %d sims", fr.ms, fr.sims);
-            subEnd();
+            if (cky::fwOn && cky::hudOn) {
+                mhInfo("Turn HUD off (Display) to see the label.");
+                if (mhButton("Turn HUD off")) {
+                    cky::hudOn = false;
+                    if (auto h = ckyHudNode()) h->setVisible(false);
+                }
+            }
+            if (exFw) {
+                subBegin();
+                bool ch = false;
+                ch |= mhToggle("Show label", &cky::fwShow);
+                ch |= mhToggle("Jingle Bells on perfect", &cky::fwJingle);
+                ch |= mhSliderF("Count speed", &cky::fwSpeed, 0.25f, 2.f, "%.2fx");
+                ch |= mhSliderI("Frames ahead", &cky::fwAhead, 1, 10);
+                ch |= mhSliderI("Frames behind", &cky::fwBack, 0, 10);
+                ch |= mhSliderI("Check steps", &cky::fwLook, 20, 240);
+                ch |= mhSliderI("Perfect (steps)", &cky::fwPerfect, 1, 6);
+                ch |= mhSliderI("Jingle volume", &cky::fwVol, 0, 200, "%d%%");
+                ch |= mhSliderF("Label size", &cky::fwScale, 0.5f, 2.5f, "%.1fx");
+                if (ch) ckyFwSave();
+                if (mhButton("Test jingle")) ckyFwTestSound();
+                auto const& fr = ckyFwResult();
+                if (fr.valid) mhInfo("Last click: %.2f ms, %d sims", fr.ms, fr.sims);
+                subEnd();
+            }
         }
     }
 
@@ -702,8 +943,8 @@ namespace {
         if (exTrail) {
             subBegin();
             if (mhSliderI("Trail length (steps)", &cky::trailLen, 20, 1200)) ckyTrailSave();
-            if (ImGui::ColorEdit4("Outer hitbox", cky::trailOuter, ImGuiColorEditFlags_NoInputs)) ckyTrailSave();
-            if (ImGui::ColorEdit4("Inner hitbox", cky::trailInner, ImGuiColorEditFlags_NoInputs)) ckyTrailSave();
+            if (mhColor("Outer hitbox", cky::trailOuter)) ckyTrailSave();
+            if (mhColor("Inner hitbox", cky::trailInner)) ckyTrailSave();
             subEnd();
         }
 
@@ -789,22 +1030,10 @@ namespace {
             ckyClickRescan();
         }
 
-        ImGui::TextUnformatted("Pack");
         {
-            float h = ImGui::GetFrameHeight(), sp = ImGui::GetStyle().ItemSpacing.x;
-            if (ImGui::Button("<", ImVec2(h, h))) ckyClickPackStep(-1);
-            ImGui::SameLine();
-            float tw = std::max(30.f, ImGui::GetContentRegionAvail().x - h - sp);
             std::string nm = ckyClickPackName();
-            ImVec2 ts = ImGui::CalcTextSize(nm.c_str());
-            ImVec2 p = ImGui::GetCursorScreenPos();
-            ImGui::PushClipRect(p, ImVec2(p.x + tw, p.y + h), true);
-            ImGui::GetWindowDrawList()->AddText(ImVec2(p.x + std::max(0.f, (tw - ts.x) * 0.5f), p.y + (h - ts.y) * 0.5f),
-                                                ImGui::GetColorU32(ImGuiCol_Text), nm.c_str());
-            ImGui::PopClipRect();
-            ImGui::Dummy(ImVec2(tw, h));
-            ImGui::SameLine();
-            if (ImGui::Button(">", ImVec2(h, h))) ckyClickPackStep(1);
+            int st = mhArrowRow(nm.c_str());
+            if (st) ckyClickPackStep(st);
         }
 
         int vol = cky::clickVol;
@@ -818,42 +1047,49 @@ namespace {
     void winRendering() {
         auto& R = chxr::Renderer::get();
         if (!R.available()) {
-            ImGui::TextWrapped("Rendering uses the built-in Android encoder and is only available on Android.");
+            mhHint("Rendering uses the built-in Android encoder and is only available on Android.");
         }
 
         auto codecs = chxr::Renderer::codecs();
-        ImGui::TextUnformatted("Codec");
-        ImGui::SetNextItemWidth(-FLT_MIN);
         if (!codecs.empty()) {
-            if (ImGui::BeginCombo("##codec", R.cfg.codec.empty() ? "auto" : R.cfg.codec.c_str())) {
+            std::string pv = "Codec: " + (R.cfg.codec.empty() ? std::string("auto") : R.cfg.codec);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            if (ImGui::BeginCombo("##codec", pv.c_str())) {
+                ImGui::Indent(6.f);
                 for (auto const& c : codecs) {
-                    if (ImGui::Selectable(c.c_str(), c == R.cfg.codec)) { R.cfg.codec = c; R.save(); }
+                    if (ImGui::Selectable(c.c_str(), c == R.cfg.codec, 0, ImVec2(0.f, ImGui::GetFrameHeight()))) { R.cfg.codec = c; R.save(); }
                 }
+                ImGui::Unindent(6.f);
                 ImGui::EndCombo();
             }
         } else {
             static char codecBuf[64] = {};
             static bool codecInit = false;
             if (!codecInit) { std::snprintf(codecBuf, sizeof codecBuf, "%s", R.cfg.codec.c_str()); codecInit = true; }
-            if (ImGui::InputText("##codec", codecBuf, sizeof codecBuf)) { R.cfg.codec = codecBuf; R.save(); }
+            if (mhInput("Codec", codecBuf, sizeof codecBuf)) { R.cfg.codec = codecBuf; R.save(); }
         }
 
         static char nameBuf[64] = {};
         static bool nameInit = false;
         if (!nameInit) { std::snprintf(nameBuf, sizeof nameBuf, "%s", R.cfg.name.c_str()); nameInit = true; }
-        ImGui::TextUnformatted("File name");
-        ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::InputText("##fileName", nameBuf, sizeof nameBuf)) { R.cfg.name = nameBuf; R.save(); }
+        if (mhInput("File name", nameBuf, sizeof nameBuf)) { R.cfg.name = nameBuf; R.save(); }
 
         static char const* resNames[4] = { "1920x1080", "1280x720", "854x480", "640x360" };
         int ri = R.resIndex();
-        ImGui::TextUnformatted("Resolution");
         {
-            float bw = ImGui::CalcTextSize("Help").x + ImGui::GetStyle().FramePadding.x * 2.f;
-            ImGui::SetNextItemWidth(std::max(40.f, ImGui::GetContentRegionAvail().x - bw - ImGui::GetStyle().ItemSpacing.x));
-            if (ImGui::Combo("##res", &ri, resNames, 4)) { R.setRes(ri); R.save(); }
-            ImGui::SameLine();
-            if (ImGui::Button("Help")) ckyNotify(R.autoSetup().c_str(), true);
+            float bw = ImGui::CalcTextSize("Help").x + 24.f;
+            std::string pv = std::string("Resolution: ") + resNames[std::clamp(ri, 0, 3)];
+            ImGui::SetNextItemWidth(std::max(40.f, rowWidth() - bw));
+            if (ImGui::BeginCombo("##res", pv.c_str())) {
+                ImGui::Indent(6.f);
+                for (int i = 0; i < 4; ++i) {
+                    if (ImGui::Selectable(resNames[i], i == ri, 0, ImVec2(0.f, ImGui::GetFrameHeight()))) { R.setRes(i); R.save(); }
+                }
+                ImGui::Unindent(6.f);
+                ImGui::EndCombo();
+            }
+            ImGui::SameLine(0.f, 0.f);
+            if (mhCell("Help", "Help", bw)) ckyNotify(R.autoSetup().c_str(), true);
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("Reads your phone chipset and sets the resolution");
         }
 
@@ -862,13 +1098,13 @@ namespace {
         int br = R.cfg.bitrateMbps;
         if (mhSliderI("Bitrate (Mbps)", &br, 1, 60)) { R.cfg.bitrateMbps = br; R.save(); }
 
-        ImGui::Separator();
+        mhGap();
         if (R.rendering()) {
-            ImGui::Text("Rendering: %llu frames (%.1fs)", static_cast<unsigned long long>(R.frames()),
+            mhLine("Rendering: %llu frames (%.1fs)", static_cast<unsigned long long>(R.frames()),
                 static_cast<double>(R.frames()) / static_cast<double>(std::max(1, R.fps())));
             if (mhButton("Stop render")) R.cancel();
         } else if (R.phase() == chxr::Renderer::Phase::Armed) {
-            ImGui::TextUnformatted("Armed: restart the level to begin");
+            mhLine("Armed: restart the level to begin");
             if (mhButton("Disarm")) R.cancel();
         } else {
             if (mhButton("Start render (arm)")) R.arm();
@@ -899,14 +1135,14 @@ namespace {
             applyColors(th);
         }
 
-        ImGui::Separator();
+        mhGap();
         if (mhButton("Hide menu")) startClose();
         mhToggle("Touch debug", &g_touchDbg);
 
-        ImGui::Separator();
-        ImGui::Text("ChxrCky Macro Bot v1.0.6-beta.5");
-        ImGui::TextDisabled("(c) 2026 ChxrCky - GNU GPL v3.0");
-        ImGui::TextDisabled("Free software, NO WARRANTY.");
+        mhGap();
+        mhLine("ChxrCky Macro Bot v1.0.7");
+        mhInfo("(c) 2026 ChxrCky - GNU GPL v3.0");
+        mhInfo("Free software, NO WARRANTY.");
         if (mhButton("Open GPL-3.0 license")) {
             web::openLinkInBrowser("https:\057\057www.gnu.org/licenses/gpl-3.0.html");
         }
@@ -1033,10 +1269,11 @@ namespace {
         }
 
         static float need[16] = {};
+        static bool folded[8] = {};
         float maxH = std::max(120.f, disp.y * 0.88f);
-        ImGui::SetNextWindowSize(ImVec2(width, need[slot & 15] > maxH ? maxH : 0.f), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(width, (!folded[s] && need[slot & 15] > maxH) ? maxH : 0.f), ImGuiCond_Always);
 
-        bool visible = ImGui::Begin(title, nullptr, ImGuiWindowFlags_NoResize);
+        bool visible = ImGui::Begin(title, nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
         ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
         g_rectsBuild.push_back({ wp.x, wp.y, wp.x + ws.x, wp.y + ws.y });
         if (!g_closing) { g_home[s] = wp; g_homeOk[s] = true; }
@@ -1045,11 +1282,12 @@ namespace {
             float th = ImGui::GetFrameHeight();
             ImDrawList* dl = ImGui::GetWindowDrawList();
             dl->PushClipRect(wp, ImVec2(wp.x + ws.x, wp.y + ws.y), false);
-            dl->AddRectFilled(ImVec2(wp.x + 1.f, wp.y + th - 1.f), ImVec2(wp.x + ws.x - 1.f, wp.y + th + 1.f), U(g_accent, 0.9f));
+            drawDash(dl, wp.x + 9.f, wp.y + th * 0.5f, th * 0.5f, folded[s], U(1.f, 1.f, 1.f, 1.f));
             dl->PopClipRect();
+            if (clickIn(wp, ImVec2(wp.x + th * 1.6f, wp.y + th))) folded[s] = !folded[s];
         }
 
-        if (visible) {
+        if (visible && !folded[s]) {
             body();
             dragScroll();
 #ifdef CKY_HAS_IMGUI_INTERNAL
